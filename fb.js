@@ -7,7 +7,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  doc, setDoc, deleteDoc, onSnapshot, collection
+  doc, setDoc, deleteDoc, onSnapshot, collection, query, where, orderBy, limit, getDocs
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -54,9 +54,25 @@ const dbShim = {
       onSnapshot: (f, e) => onSnapshot(r, s => f({ data: () => (s.exists() ? s.data() : undefined) }), e)
     };
   },
-  collection: name => ({
-    onSnapshot: (f, e) => onSnapshot(collection(fs, P(name)), s => f({ docs: s.docs.map(d => ({ id: d.id, data: () => d.data() })) }), e)
-  })
+  collection: name => {
+    const wrap = s => ({ docs: s.docs.map(d => ({ id: d.id, data: () => d.data() })) });
+    const make = q => ({
+      onSnapshot: (f, e) => onSnapshot(q, s => f(wrap(s)), e),
+      get: () => getDocs(q).then(wrap)
+    });
+    const base = collection(fs, P(name));
+    return {
+      ...make(base),
+      // 필요한 것만 불러오기: { where: [[필드, 비교, 값]], orderBy: [필드, 'asc'|'desc'], limit: 개수 }
+      query: (o = {}) => {
+        const parts = [];
+        (o.where || []).forEach(w => parts.push(where(w[0], w[1], w[2])));
+        if (o.orderBy) parts.push(orderBy(o.orderBy[0], o.orderBy[1] || 'asc'));
+        if (o.limit) parts.push(limit(o.limit));
+        return make(query(base, ...parts));
+      }
+    };
+  }
 };
 
 const ERR = {
@@ -107,9 +123,21 @@ function showLogin(mode = 'in', note = '') {
     } }) : null);
 }
 
+let asked = '';
 function showWait(u) {
-  show(head('멤버 등록을 기다리는 중', '이 앱은 관리자가 등록한 친구만 쓸 수 있어요.'),
-    h('p', { text: '관리자에게 아래 이메일을 알려 주세요. 등록되면 이 화면이 저절로 넘어가요.' }),
+  const em = (u.email || '').toLowerCase();
+  const note = h('p', { text: '가입 요청을 보내는 중…' });
+  if (asked !== u.uid) {
+    asked = u.uid;
+    let g = '';
+    try { g = localStorage.getItem('shiftboard-join') || ''; } catch {}
+    const name = (u.displayName || '').trim().slice(0, 20);
+    setDoc(doc(fs, 'requests/' + u.uid), { email: em, name, g, at: Date.now() })
+      .then(() => { note.textContent = '가입 요청을 보냈어요. 관리자가 앱에서 승인하면 이 화면이 저절로 넘어가요.'; try { localStorage.setItem('shiftboard-req', u.uid); } catch {} })
+      .catch(() => { note.textContent = '가입 요청을 보내지 못했어요. 관리자에게 아래 이메일을 직접 알려 주세요.'; });
+  } else note.textContent = '가입 요청을 보냈어요. 관리자가 앱에서 승인하면 이 화면이 저절로 넘어가요.';
+  show(head('승인을 기다리는 중', '이 앱은 관리자가 승인한 친구만 쓸 수 있어요.'),
+    note,
     h('p', { text: (u.email || '').toLowerCase(), style: 'font-weight:700;color:var(--ink);font-size:17px;overflow-wrap:anywhere' }),
     h('button', { type: 'button', onclick: () => window.__signOut(), text: '다른 계정으로 로그인' }));
 }
@@ -123,6 +151,10 @@ function enter(u) {
     const prev = localStorage.getItem('shiftboard-uid');
     if (prev && prev !== u.uid) { localStorage.removeItem('shiftboard-v1'); localStorage.setItem('shiftboard-uid', u.uid); location.reload(); return; }
     localStorage.setItem('shiftboard-uid', u.uid);
+    if (localStorage.getItem('shiftboard-req') === u.uid) {
+      localStorage.removeItem('shiftboard-req');
+      deleteDoc(doc(fs, 'requests/' + u.uid)).catch(() => {});
+    }
   } catch {}
   const first = (u.displayName || '').trim().split(/\s+/)[0].slice(0, 12);
   window.__fbr({

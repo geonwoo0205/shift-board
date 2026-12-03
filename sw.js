@@ -1,5 +1,5 @@
 // 근무 보드 — 오프라인에서도 앱 화면이 열리도록 앱 파일을 저장해 둡니다.
-const CACHE = 'shift-board-v1';
+const CACHE = 'shift-board-v2';
 const FILES = ['./', './index.html', './fb.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

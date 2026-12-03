@@ -120,6 +120,13 @@ th{color:var(--mu);font-weight:500}
 .code{font-size:clamp(17px,5vw,22px);font-weight:700;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 .c.rg{background:var(--acb)}
 .c.rg.sel{box-shadow:inset 0 0 0 2px var(--ac)}
+.onb{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:18px}
+.onb .card{background:var(--bg);width:min(440px,100%);max-height:90vh;overflow-y:auto;border-radius:20px;padding:22px 20px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.onb h2{margin:4px 0 6px;font-size:21px}.onb .stp{font-size:13px;font-weight:700;color:var(--mu,#777)}
+.onb .dots{display:flex;gap:6px;margin-bottom:8px}.onb .dots i{width:22px;height:5px;border-radius:3px;background:rgba(127,127,127,.3)}.onb .dots i.on{background:#ff4a1c}
+.onb input,.onb select{width:100%;margin-top:10px}.onb .acts{display:flex;gap:8px;justify-content:space-between;margin-top:18px}
+.req{background:#1f6fd1;color:#fff;border-radius:12px;padding:10px 14px;margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;flex-basis:100%}
+.req button{background:#fff;color:#1f6fd1;border-color:#fff;font-weight:700}
 .warn{background:#c8361a;color:#fff;border-radius:12px;padding:12px 14px;margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 .warn p{margin:0;flex:1 1 18em;font-size:15px}
 .warn button{background:#fff;color:#141413;border:0}
@@ -323,6 +330,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 </head>
 <body>
 <div class="gate" id="gate"><div class="gbox" id="gbox"><img src="icon-192.png" alt=""><h1>근무 보드</h1><p>불러오는 중…</p></div></div>
+<script>try{const q=new URLSearchParams(location.search),g=(q.get('g')||'').trim().toUpperCase();if(/^[A-Z0-9]{6}$/.test(g)){localStorage.setItem('shiftboard-join',g)}if(q.has('g'))history.replaceState(null,'',location.pathname+location.hash)}catch{}</script>
 <script>window.__fb=new Promise(r=>{window.__fbr=r});window.claude={use:async n=>{const f=await window.__fb;return f[n]||null}};</script>
 <script type="module" src="fb.js"></script>
 <div class="bgl" id="bgl"></div><div class="bgl" id="bgl2"></div>
@@ -384,6 +392,7 @@ function holYear(y){
 let HLIST=[];
 function setCH(list){HLIST=(Array.isArray(list)?list:[]).filter(h=>h&&vD(h.date)&&typeof h.name==='string').slice(0,100).map(h=>({date:h.date,name:h.name.slice(0,12)}));CHOL={};HLIST.forEach(h=>{CHOL[h.date]=h.name})}
 try{setCH(JSON.parse(localStorage.getItem('shiftboard-hol')||'[]'))}catch{}
+const isAdm=()=>!shared()||!!(S.cfg&&S.cfg.owner===S.me);
 function saveCH(list){setCH(list);try{localStorage.setItem('shiftboard-hol',JSON.stringify(HLIST))}catch{}if(shared())S.db.doc('meta/hol').set({list:HLIST}).catch(()=>toast('공휴일을 저장하지 못했어요'))}
 const hol=d=>{if(!vD(d))return undefined;if(CHOL[d])return CHOL[d];const y=+d.slice(0,4);return holYear(y)[d]};
 
@@ -410,6 +419,7 @@ function norm(x){
   nick:String(x.nick||'').trim().slice(0,12),pname:String(x.pname||'').trim().slice(0,12),
   ev:(Array.isArray(x.ev)?x.ev:[]).filter(e=>e&&typeof e.id==='string'&&vD(e.date)&&typeof e.title==='string').slice(0,500).map(e=>({id:e.id.slice(0,20),date:e.date,title:e.title.slice(0,40),t1:vT(e.t1)?e.t1:'',t2:vT(e.t2)?e.t2:'',color:HEX.test(e.color)?e.color:'#2c64d8'})),
   lvTot:(()=>{const r={};if(x.lvTot&&typeof x.lvTot==='object')for(const[k,v]of Object.entries(x.lvTot))if(/^\d{4}$/.test(k)&&+v>=0&&+v<=100)r[k]=Math.round(+v*2)/2;return r})(),alarm:x.alarm!==false,attOn:x.attOn!==false,
+  onb:!!x.onb,
   dday:(Array.isArray(x.dday)?x.dday:[]).filter(v=>v&&typeof v.id==='string'&&vD(v.date)).slice(0,20).map(v=>({id:v.id.slice(0,20),name:String(v.name||'디데이').slice(0,20),date:v.date,pin:!!v.pin,one:!!v.one})),
   pay:{wage:Math.max(0,Math.min(1e6,Math.round(+p.wage||10320))),ot:p.ot!==false,night:p.night!==false,holi:p.holi!==false},
   groups:(Array.isArray(x.groups)?x.groups:[]).filter(g=>typeof g==='string').slice(0,20)};
@@ -443,7 +453,7 @@ function applyBG(){const gb=S.view==='team'&&S.gid&&S.gbg&&S.gbg[S.gid];let u=S.
  document.body.classList.toggle('hasbg',!!u);['bv1','bv2','bv3'].forEach(c=>document.body.classList.toggle(c,BGV===c));
  document.documentElement.style.setProperty('--scrim',String(Math.max(0,Math.min(.95,+BG.scrim||.55))))}
 function pickBG(k){
- if(k==='team'){if(!shared()||!S.gid)return toast('그룹에 들어가면 그룹 배경을 바꿀 수 있어요');if(S.canW===false)return toast('볼 수만 있는 권한이라 그룹 배경을 바꿀 수 없어요');k='group'}
+ if(k==='team'){if(!shared()||!S.gid)return toast('그룹에 들어가면 그룹 배경을 바꿀 수 있어요');if(S.canW===false)return toast('볼 수만 있는 권한이라 그룹 배경을 바꿀 수 없어요');const gg=S.groups[S.gid];if(gg&&gg.by!==S.me)return toast('그룹 배경은 그룹을 만든 사람만 바꿀 수 있어요');k='group'}
  bgFor=k;const i=document.getElementById('bgpick');i.value='';i.click()}
 async function shrink(file,mx=1600,lim=700000){
  const url=URL.createObjectURL(file);
@@ -468,6 +478,35 @@ const who=id=>id===S.me?'내가':nm(id)+'님이';
 const typ=id=>M.types.find(t=>t.id===id);
 
 let saving=false,again=false,quiet=0;
+// 그룹 친구들에게 보이는 것: 근무 종류·패턴·근무·그룹·이름. 나머지(메모·일정·출퇴근·연차·디데이·급여 설정)는 나만 읽는 문서에 저장해요.
+const PUBK=['types','pat','ov','groups','nick','pname'];
+let pubIn,pvIn,mineInit=false;
+function adopt(){
+ if(pubIn===undefined||(pvIn===undefined&&!S.pvErr))return;
+ const has=!!(pubIn||pvIn);
+ if(has&&!saving&&!S.err&&Date.now()>quiet){M=norm({...(pubIn||{}),...(pvIn||{})});lastJ=JSON.stringify(M);if(!mineInit)S.pd=null}
+ if(!mineInit){mineInit=true;let need=!has;if(!M.onb&&!M.groups.length&&!M.pat&&!Object.keys(M.ov).length)S.obShow=true;
+  if(!S.pvErr&&pubIn&&(!pvIn||Object.keys(pubIn).some(k=>!PUBK.includes(k))))need=true;
+  if(S.myName&&M.pname!==S.myName){M.pname=S.myName;need=true}
+  if(need)save()}
+ tryJoin();
+}
+function pendJoin(){try{return localStorage.getItem('shiftboard-join')||''}catch{return''}}
+function clearJoin(){try{localStorage.removeItem('shiftboard-join')}catch{}}
+function tryJoin(){
+ const c=pendJoin();if(!c||!shared()||!mineInit||!S.gLoaded)return;
+ const g=Object.values(S.groups).find(x=>x.code===c);clearJoin();
+ if(!g)return toast(`초대 링크의 그룹(${c})을 찾지 못했어요`);
+ if(M.groups.includes(g.id)){S.gid=g.id;S.view='team';render();return}
+ M.groups=[...M.groups,g.id];S.gid=g.id;S.view='team';save();post({g:g.id,sys:'join'});toast(`초대 링크로 ${g.name}에 들어왔어요`);render();
+}
+let gbgSubs={};
+function syncGbg(){
+ if(!shared())return;const want=new Set(M.groups);
+ for(const id of Object.keys(gbgSubs))if(!want.has(id)){try{gbgSubs[id]()}catch{}delete gbgSubs[id];delete S.gbg[id]}
+ for(const id of want)if(!gbgSubs[id])gbgSubs[id]=S.db.doc('gbg/'+id).onSnapshot(s=>{const x=(s&&s.data&&s.data())||{};
+  if(typeof x.img==='string'&&x.img.length<1.5e6&&GIMG.test(x.img))S.gbg[id]=x.img;else delete S.gbg[id];if(S.view==='team')soft()},()=>{});
+}
 let undoS=[],lastJ=null;
 function undo(){if(!undoS.length)return toast('되돌릴 변경이 없어요');M=norm(JSON.parse(undoS.pop()));lastJ=JSON.stringify(M);S.pd=null;save();render();toast(undoS.length?'되돌렸어요':'되돌렸어요 · 더 되돌릴 변경은 없어요')}
 const undoT=m=>toast(m,['되돌리기',undo]);
@@ -477,7 +516,8 @@ function save(){
  try{localStorage.setItem(LS,JSON.stringify(M))}catch{}
  if(!shared())return;
  if(saving){again=true;return}saving=true;
- S.db.doc('sched/'+S.me).set(JSON.parse(JSON.stringify(M))).then(()=>{if(S.err){S.err=false;later()}}).catch(()=>{if(!S.err){S.err=true;later()}}).finally(()=>{saving=false;if(again){again=false;save()}});
+ const j=JSON.parse(JSON.stringify(M)),pub={},pv={};for(const[k,v]of Object.entries(j))(PUBK.includes(k)?pub:pv)[k]=v;
+ (S.pvErr?S.db.doc('sched/'+S.me).set(j):S.db.doc('private/'+S.me).set(pv).then(()=>S.db.doc('sched/'+S.me).set(pub))).then(()=>{if(S.err){S.err=false;later()}}).catch(()=>{if(!S.err){S.err=true;later()}}).finally(()=>{saving=false;if(again){again=false;save()}});
 }
 function post(x){if(shared())S.db.doc('msgs/'+uid()).set({t:'',...x,by:S.me,at:Date.now()}).catch(()=>{if(!S.err){S.err=true;later()}})}
 
@@ -501,11 +541,12 @@ function render(){
  const a=document.activeElement,aid=a&&a.id,av=aid&&'value' in a?a.value:null;let ss=null;try{ss=a.selectionStart}catch{}
  const sy=scrollY,sh0=$('.sheet'),sst=sh0?sh0.scrollTop:0;
  applyBG();
- $('#app').replaceChildren(top(),...[S.view==='team'?teamV():S.view==='pay'?payV():S.view==='setup'?setV():calV(),S.ym?ymV():null].flat(9).filter(Boolean));
+ syncGbg();
+ $('#app').replaceChildren(top(),...[S.view==='team'?teamV():S.view==='pay'?payV():S.view==='setup'?setV():calV(),S.ym?ymV():null,obV()].flat(9).filter(Boolean));
  if(aid){const n=document.getElementById(aid);if(n){if(av!=null&&n.value!==av)n.value=av;n.focus({preventScroll:true});try{if(ss!=null)n.setSelectionRange(ss,ss)}catch{}}}
  const c=$('.chat');if(c)c.scrollTop=c.scrollHeight;
  const ms=$('.mscroll');if(ms){if(S.msl!=null)ms.scrollLeft=S.msl;else{const td=ms.querySelector('.mdh.td'),nc=ms.querySelector('.mn');if(td&&nc){const d=td.getBoundingClientRect().left-nc.getBoundingClientRect().right-42;ms.scrollLeft=Math.max(0,ms.scrollLeft+d)}}}
- const sh=$('.sheet');if(sh){sh.scrollTop=sst;S.anim=false}document.body.style.overflow=(S.open&&S.view==='cal')||S.ym||S.imp?'hidden':'';
+ const sh=$('.sheet');if(sh){sh.scrollTop=sst;S.anim=false}document.body.style.overflow=(S.open&&S.view==='cal')||S.ym||S.imp||obOn()?'hidden':'';
  scrollTo(0,sy);
 }
 document.getElementById('bgpick').addEventListener('change',async e=>{
@@ -537,6 +578,8 @@ function top(){
   el('button',{type:'button',class:'icb',title:'배경 사진','aria-label':'배경 사진 바꾸기',onclick:()=>pickBG(S.view==='team'&&shared()&&S.gid&&BG.gmode!=='mine'?'team':'cal')},svg('img')));
  const status=el('span',{class:'stt',title:stT},el('i',{class:'sdot'+(shared()&&S.loaded?' on':'')}),st);
  const tab=(k,t,cls)=>el('button',{type:'button',class:cls+(S.view===k?' on':''),'aria-current':S.view===k?'page':null,onclick:()=>go(k)},el('span',{text:t}));
+ const reqN=S.cfg&&S.cfg.owner===S.me&&S.reqs?S.reqs.length:0;
+ const reqB=reqN?el('div',{class:'req',role:'status'},el('b',{text:`가입 요청 ${reqN}건이 있어요`}),btn('확인하기',()=>{go('setup');setTimeout(()=>{const n=document.getElementById('req-sec');if(n){const t=document.querySelector('.top');scrollTo(0,n.getBoundingClientRect().top+scrollY-(t&&getComputedStyle(t).position==='sticky'?t.offsetHeight:0)-12)}},60)},'sm')):null;
  const warn=shared()&&(S.err||S.canW===false)?el('div',{class:'warn',role:'alert',style:'flex-basis:100%'},el('p',{text:S.canW===false?'내 근무표를 저장할 권한이 없어요. 관리자에게 내 이메일을 멤버로 등록해 달라고 해 주세요.':'내 근무표가 저장되지 않고 있어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요. 계속 안 되면 관리자에게 멤버 등록을 확인해 달라고 해 주세요.'}),btn('다시 시도',refresh,'sm')):null;
  {
   const td=tdy(),t=shiftOf(M,td),dt=new Date();
@@ -545,8 +588,40 @@ function top(){
    el('div',{class:'hello'},t?badge(t):el('span',{class:'bd none',text:'–'}),(()=>{const n=myName(),who=n?`${n}님은 오늘 `:'오늘은 ';return el('div',{class:'hlt'},el('b',{text:t?(t.off?`${who}쉬는 날이에요`:`${who}${shiftSay(t.name)}`):`${who}근무가 없어요`}),t?el('span',{text:t.off?t.name:`${t.s} 시작 · ${t.e} 끝${mins(t.e)<=mins(t.s)?'(다음 날)':''}`}):null)})(),
    ),
    ddRow(),
-   el('nav',{class:'utabs','aria-label':'메뉴'},TABS.map(([k,x])=>tab(k,x,'ut'))),warn);
+   el('nav',{class:'utabs','aria-label':'메뉴'},TABS.map(([k,x])=>tab(k,x,'ut'))),reqB,warn);
  }
+}
+const obOn=()=>shared()&&mineInit&&!M.onb&&!!S.obShow;
+function obV(){
+ if(!obOn())return null;
+ const st=S.ob||1,done=()=>{M.onb=true;S.ob=null;save();render();toast('준비가 끝났어요. 날짜를 누르면 근무를 넣을 수 있어요')};
+ const skip=el('button',{type:'button',class:'glink',text:'건너뛰기',onclick:done});
+ const dots=el('div',{class:'dots'},[1,2,3].map(i=>el('i',{class:i<=st?'on':''})));
+ let body;
+ if(st===1){
+  body=[el('div',{class:'stp',text:'1 / 3'}),el('h2',{text:'반가워요! 이름을 알려 주세요'}),el('p',{class:'mu',text:'그룹 근무표와 맨 위 인사에 이 이름이 보여요.'}),
+   el('form',{onsubmit:e=>{e.preventDefault();const v=(S.obN??M.nick??'').trim().slice(0,12)||S.myName||'';M.nick=v;S.obN=null;save();S.ob=2;render()}},
+    el('input',{id:'ob-name',maxlength:'12',placeholder:'예: 지민',value:S.obN??(M.nick||S.myName||''),'aria-label':'내 이름',oninput:e=>{S.obN=e.target.value}}),
+    el('div',{class:'acts'},skip,el('button',{type:'submit',class:'pri',text:'다음'})))];
+ }else if(st===2){
+  const pi=S.obP||0,ps=S.obS||tdy();
+  body=[el('div',{class:'stp',text:'2 / 3'}),el('h2',{text:'근무 패턴을 골라 주세요'}),el('p',{class:'mu',text:'반복되는 근무 순서를 고르면 달력이 자동으로 채워져요. 시작일은 패턴의 첫 근무를 하는 날이에요. 나중에 설정에서 바꿀 수 있어요.'}),
+   el('select',{id:'ob-pat','aria-label':'근무 패턴',onchange:e=>{S.obP=+e.target.value;render()}},PRE.map((p,i)=>el('option',{value:String(i),text:i?p[0]:'패턴 없이 직접 넣을게요',selected:i===pi}))),
+   pi?el('label',{class:'mu',style:'display:block;margin-top:12px',text:'첫 근무 날짜'}):null,
+   pi?el('input',{type:'date',id:'ob-start',value:ps,onchange:e=>{if(vD(e.target.value))S.obS=e.target.value}}):null,
+   el('div',{class:'acts'},btn('이전',()=>{S.ob=1;render()}),btn('다음',()=>{const p=PRE[pi];
+    if(pi&&p&&p[1]){const ids=p[1].split(' ').filter(i=>typ(i));if(ids.length){M.pat={seq:ids,start:S.obS||tdy()};S.pd=null;save()}}
+    S.ob=3;render()},'pri'))];
+ }else{
+  const mine=M.groups.filter(id=>S.groups[id]);
+  body=[el('div',{class:'stp',text:'3 / 3'}),el('h2',{text:'친구 그룹에 들어가요'}),
+   mine.length?el('p',{text:`${mine.map(id=>S.groups[id].name).join(', ')} 그룹에 들어와 있어요.`}):el('p',{class:'mu',text:'친구에게 받은 6자리 참여 코드를 넣어 주세요. 직접 그룹을 만들려면 건너뛰고 그룹 화면에서 만들 수 있어요.'}),
+   mine.length?null:el('form',{onsubmit:e=>{e.preventDefault();S.gcode=S.obC??pendJoin();joinGroup();if(M.groups.length){S.obC=null;done()}}},
+    el('input',{id:'ob-code',maxlength:'6',placeholder:'참여 코드 (예: 373H2X)',autocapitalize:'characters',value:S.obC??pendJoin(),'aria-label':'참여 코드',oninput:e=>{S.obC=e.target.value}}),
+    el('div',{class:'acts'},btn('이전',()=>{S.ob=2;render()}),el('button',{type:'submit',class:'pri',text:'들어가기'}))),
+   el('div',{class:'acts'},mine.length?btn('이전',()=>{S.ob=2;render()}):skip,mine.length?btn('시작하기',done,'pri'):null)];
+ }
+ return el('div',{class:'onb',role:'dialog','aria-modal':'true','aria-label':'처음 설정'},el('div',{class:'card'},dots,body));
 }
 const hhmm=at=>{const d=new Date(at);return pad(d.getHours())+':'+pad(d.getMinutes())};
 function monthNav(extra){
@@ -831,6 +906,8 @@ function teamV(){
  const gmv=n=>{const d=new Date(gy,gmo+n,1);S.gy=d.getFullYear();S.gmo=d.getMonth();S.msl=null;render()};
  const leave=()=>{if(S.del!=='leave'){S.del='leave';render();return}post({g:g.id,sys:'leave'});M.groups=M.groups.filter(x=>x!==g.id);S.gid=null;S.del=null;save();toast('그룹에서 나왔어요');render()};
  const gbx=()=>{if(S.del!=='gbg'){S.del='gbg';render();return}S.del=null;S.db.doc('gbg/'+g.id).delete().then(()=>{delete S.gbg[g.id];post({g:g.id,sys:'bgx'});toast('그룹 배경을 지웠어요');render()}).catch(()=>toast('그룹 배경을 지우지 못했어요'))};
+ const inv=()=>{const url=location.origin+location.pathname+'?g='+g.code,t=`근무 보드 "${g.name}" 그룹 초대예요. 링크를 열고 로그인하면 가입 요청이 가고, 승인되면 그룹에 바로 들어와요. (참여 코드: ${g.code})`;
+  if(navigator.share)navigator.share({title:'근무 보드 초대',text:t,url}).catch(()=>{});else navigator.clipboard.writeText(t+'\n'+url).then(()=>toast('초대 링크를 복사했어요'),()=>toast('링크를 복사하지 못했어요'))};
  const copy=()=>{const t=`근무 보드 그룹 "${g.name}" 참여 코드: ${g.code}`;navigator.clipboard.writeText(t).then(()=>toast('참여 코드를 복사했어요'),()=>toast('코드 '+g.code+' 를 직접 알려 주세요'))};
  const msgs=S.msgs.filter(m=>m.g===g.id).slice(-150);
  return[
@@ -839,10 +916,11 @@ function teamV(){
   el('section',{class:'panel'},el('div',{class:'dh'},el('div',{},el('h3',{text:g.name}),el('p',{class:'mu',text:`멤버 ${mem.length}명`})),
     btn(S.gset?'설정 닫기':'그룹 설정',()=>{S.gset=!S.gset;S.del=null;render()},S.gset?'sm pri':'sm')),
    S.gset?el('div',{class:'gset'},
-    el('div',{class:'gs'},el('div',{},el('b',{text:'참여 코드'}),el('p',{class:'mu',text:'관리자가 멤버로 등록한 친구에게 보내 주세요.'})),el('div',{class:'strip'},el('span',{class:'code',text:g.code}),btn('복사',copy,'sm'))),
+    el('div',{class:'gs'},el('div',{},el('b',{text:'참여 코드'}),el('p',{class:'mu',text:'친구에게 알려 주면 그룹 화면에서 이 코드로 들어올 수 있어요.'})),el('div',{class:'strip'},el('span',{class:'code',text:g.code}),btn('복사',copy,'sm'))),
+    el('div',{class:'gs'},el('div',{},el('b',{text:'초대 링크'}),el('p',{class:'mu',text:'링크로 들어온 친구는 로그인하면 가입 요청이 가고, 관리자가 승인하면 이 그룹에 자동으로 들어와요.'})),btn('초대 링크 보내기',inv,'sm pri')),
     el('div',{class:'gs'},el('div',{},el('b',{text:'그룹 화면 배경'}),el('p',{class:'mu',text:'나에게 보일 배경을 골라요. 이 기기에만 적용돼요.'})),
      el('div',{class:'chips'},tchip('그룹 배경',BG.gmode!=='mine',()=>{BG.gmode='group';saveBG();render()}),tchip('내 배경',BG.gmode==='mine',()=>{BG.gmode='mine';saveBG();render()}))),
-    el('div',{class:'gs'},el('div',{},el('b',{text:'그룹 배경 사진'}),el('p',{class:'mu',text:S.gbg[g.id]?'바꾸면 \'그룹 배경\'을 고른 멤버 모두의 화면이 같이 바뀌어요.':'사진을 넣으면 멤버 모두의 그룹 화면에 같이 보여요.'})),
+    g.by!==S.me?el('div',{class:'gs'},el('div',{},el('b',{text:'그룹 배경 사진'}),el('p',{class:'mu',text:`그룹을 만든 ${nm(g.by)==='멤버'?'사람':nm(g.by)+'님'}만 바꿀 수 있어요.`}))):el('div',{class:'gs'},el('div',{},el('b',{text:'그룹 배경 사진'}),el('p',{class:'mu',text:S.gbg[g.id]?'바꾸면 \'그룹 배경\'을 고른 멤버 모두의 화면이 같이 바뀌어요.':'사진을 넣으면 멤버 모두의 그룹 화면에 같이 보여요.'})),
      el('div',{class:'strip'},btn(S.gbg[g.id]?'바꾸기':'사진 넣기',()=>pickBG('team'),'sm'),S.gbg[g.id]?btn(S.del==='gbg'?'한 번 더 누르면 지워요':'지우기',gbx,'sm dn'):null)),
     el('div',{class:'gs'},el('div',{},el('b',{text:'그룹 나가기'}),el('p',{class:'mu',text:'내 근무표가 이 그룹에서 빠져요.'})),btn(S.del==='leave'?'한 번 더 누르면 나가요':'나가기',leave,'sm dn'))):null,
    el('div',{class:'lab',text:'오늘 근무'}),
@@ -897,7 +975,10 @@ function setV(){
   shared()?el('section',{class:'sec'},el('h3',{text:'계정'}),
    el('p',{class:'mu',text:`${S.email||'로그인됨'}${S.cfg&&S.cfg.owner===S.me?' · 관리자':''}`}),
    el('div',{class:'acts'},btn('로그아웃',()=>{if(window.__signOut)window.__signOut()},'sm')),
-   S.cfg&&S.cfg.owner===S.me?[el('div',{class:'lab',text:'멤버 관리 · 여기 등록한 이메일로 로그인한 사람만 앱을 쓸 수 있어요'}),
+   S.cfg&&S.cfg.owner===S.me?[el('div',{class:'lab',id:'req-sec',text:S.reqs&&S.reqs.length?'가입 요청 · 승인하면 바로 앱을 쓸 수 있어요':'가입 요청 · 아직 없어요'}),
+    (S.reqs||[]).map(r=>el('div',{class:'ddl'},el('div',{class:'nm'},el('b',{text:r.name||r.email}),el('span',{class:'mu',text:(r.name?r.email+' · ':'')+(r.g&&Object.values(S.groups).find(x=>x.code===r.g)?Object.values(S.groups).find(x=>x.code===r.g).name+' 초대 링크':'요청')})),
+     el('div',{class:'strip'},btn('승인',()=>approve(r),'sm pri'),btn(S.del==='r'+r.id?'정말 거절':'거절',()=>{if(S.del!=='r'+r.id){S.del='r'+r.id;render();return}S.del=null;S.db.doc('requests/'+r.id).delete().then(()=>toast('요청을 거절했어요')).catch(()=>toast('처리하지 못했어요'))},'sm dn')))),
+    el('div',{class:'lab',text:'멤버 관리 · 여기 등록한 이메일로 로그인한 사람만 앱을 쓸 수 있어요'}),
     S.cfg.emails.map(em=>el('div',{class:'ddl'},el('div',{class:'nm'},el('b',{text:em})),em===S.email?el('span',{class:'mu',text:'나'}):btn(S.del==='m'+em?'정말 빼기':'빼기',()=>{if(S.del!=='m'+em){S.del='m'+em;render();return}S.del=null;S.db.doc('config/members').set({owner:S.cfg.owner,emails:S.cfg.emails.filter(x=>x!==em)}).then(()=>toast('멤버에서 뺐어요')).catch(()=>toast('저장하지 못했어요'));},'sm dn'))),
     el('form',{class:'send',style:'max-width:460px;margin-top:10px',onsubmit:e=>{e.preventDefault();const v=(S.memD||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return toast('이메일 주소를 확인해 주세요');if(S.cfg.emails.includes(v))return toast('이미 등록된 이메일이에요');
       const inp=e.target.querySelector('input');if(inp){inp.value='';inp.blur()}S.memD='';S.db.doc('config/members').set({owner:S.cfg.owner,emails:[...S.cfg.emails,v]}).then(()=>{toast(`${v}${jong(v)?'을':'를'} 멤버로 등록했어요`);render()}).catch(()=>toast('저장하지 못했어요'))}},
@@ -941,8 +1022,8 @@ function setV(){
   el('section',{class:'sec',id:'hol-sec'},el('h3',{text:'공휴일'}),
    el('p',{class:'mu',text:'2026~2031년은 설날·추석·부처님오신날과 대체공휴일까지 자동으로 들어가요. 2032년부터는 양력 공휴일과 그 대체공휴일만 자동으로 계산돼요. 임시공휴일·선거일이나 빠진 공휴일은 아래에서 추가해 주세요. 추가한 공휴일은 그룹 멤버 모두에게 똑같이 적용돼요.'}),
    HLIST.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(h=>el('div',{class:'ddl'},el('div',{class:'nm'},el('b',{text:h.name}),el('span',{class:'mu',text:`${h.date.replace(/-/g,'.')} (${DOW[parse(h.date).getDay()]})`})),
-    btn(S.del==='h'+h.date?'정말 삭제':'삭제',()=>{if(S.del!=='h'+h.date){S.del='h'+h.date;render();return}S.del=null;saveCH(HLIST.filter(x=>x!==h));render()},'sm dn'))),
-   el('form',{class:'two',style:'margin-top:10px',onsubmit:e=>{e.preventDefault();const n=(S.hn||'').trim();if(!n)return toast('공휴일 이름을 적어 주세요');if(!vD(S.hd))return toast('날짜를 골라 주세요');
+    !isAdm()?null:btn(S.del==='h'+h.date?'정말 삭제':'삭제',()=>{if(S.del!=='h'+h.date){S.del='h'+h.date;render();return}S.del=null;saveCH(HLIST.filter(x=>x!==h));render()},'sm dn'))),
+   !isAdm()?el('p',{class:'mu',style:'margin-top:10px',text:'공휴일 추가·삭제는 관리자만 할 수 있어요. 빠진 공휴일이 있으면 관리자에게 알려 주세요.'}):el('form',{class:'two',style:'margin-top:10px',onsubmit:e=>{e.preventDefault();const n=(S.hn||'').trim();if(!n)return toast('공휴일 이름을 적어 주세요');if(!vD(S.hd))return toast('날짜를 골라 주세요');
      if(S.canW===false)return toast('볼 수만 있는 권한이라 공휴일을 추가할 수 없어요');
      saveCH([...HLIST.filter(x=>x.date!==S.hd),{date:S.hd,name:n.slice(0,12)}]);S.hn='';S.hd='';toast(`${n}을(를) 공휴일로 넣었어요`.replace(/을\(를\)/,jong(n)?'을':'를'));render()}},
     fl('이름',el('input',{id:'hn',maxlength:'12',placeholder:'예: 임시공휴일, 선거일',value:S.hn||'',oninput:e=>{S.hn=e.target.value}})),
@@ -1041,23 +1122,42 @@ async function init(){
  S.email=S.u&&S.u.email?S.u.email():'';
  render();if(!shared())return;
  if(S.u&&S.u.can){try{const c=await S.u.can('data.write');S.canW=c===false?false:c===true?true:null}catch{}}
- subscribe();render();
+ subscribe();render();setTimeout(cleanChat,8000);
 }
 let subs=[];
 function subscribe(){
- subs.forEach(f=>{try{if(typeof f==='function')f()}catch{}});subs=[];
+ subs.forEach(f=>{try{if(typeof f==='function')f()}catch{}});subs=[];reqOff=null;
  let first=true;const tm=setTimeout(()=>{if(!S.loaded)toast('공유 데이터를 불러오지 못했어요. 새로고침을 눌러 주세요')},10000);
+ pubIn=undefined;pvIn=undefined;mineInit=false;S.pvErr=false;
+ for(const id of Object.keys(gbgSubs)){try{gbgSubs[id]()}catch{}}gbgSubs={};
  subs.push(S.db.collection('sched').onSnapshot(snap=>{
-  clearTimeout(tm);const o={};snap.docs.forEach(d=>{o[d.id]=norm(d.data())});
-  if(o[S.me]){if(!saving&&!S.err&&Date.now()>quiet){M=o[S.me];lastJ=JSON.stringify(M);if(first)S.pd=null}}else if(first)save();
-  if(first&&S.myName&&M.pname!==S.myName){M.pname=S.myName;save()}
-  first=false;S.all=o;S.loaded=true;S.sync=Date.now();names();soft();
+  clearTimeout(tm);const o={};snap.docs.forEach(d=>{const x=d.data();if(d.id===S.me)pubIn=x||null;o[d.id]=norm(x)});
+  if(!(S.me in o))pubIn=null;
+  first=false;S.all=o;S.loaded=true;S.sync=Date.now();adopt();names();soft();
  },()=>{clearTimeout(tm);toast('근무표를 불러오지 못했어요')}));
- subs.push(S.db.collection('groups').onSnapshot(snap=>{const g={};snap.docs.forEach(d=>{const x=d.data()||{};if(typeof x.name==='string'&&typeof x.code==='string')g[d.id]={id:d.id,name:x.name.slice(0,30),code:x.code.slice(0,6),by:x.by,at:+x.at||0}});S.groups=g;S.sync=Date.now();soft()},()=>{}));
- subs.push(S.db.doc('config/members').onSnapshot(s=>{const x=(s&&s.data&&s.data())||{};S.cfg={owner:x.owner||'',emails:Array.isArray(x.emails)?x.emails.filter(e=>typeof e==='string'):[]};soft()},()=>{}));
+ subs.push(S.db.doc('private/'+S.me).onSnapshot(s=>{pvIn=(s&&s.data&&s.data())||null;adopt();soft()},()=>{S.pvErr=true;adopt();soft()}));
+ subs.push(S.db.collection('groups').onSnapshot(snap=>{const g={};snap.docs.forEach(d=>{const x=d.data()||{};if(typeof x.name==='string'&&typeof x.code==='string')g[d.id]={id:d.id,name:x.name.slice(0,30),code:x.code.slice(0,6),by:x.by,at:+x.at||0}});S.groups=g;S.gLoaded=true;S.sync=Date.now();tryJoin();soft()},()=>{}));
+ subs.push(S.db.doc('config/members').onSnapshot(s=>{const x=(s&&s.data&&s.data())||{};S.cfg={owner:x.owner||'',emails:Array.isArray(x.emails)?x.emails.filter(e=>typeof e==='string'):[]};reqSub();soft()},()=>{}));
  subs.push(S.db.doc('meta/hol').onSnapshot(s=>{const x=(s&&s.data&&s.data())||{};setCH(x.list);soft()},()=>{}));
- subs.push(S.db.collection('gbg').onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{const x=d.data()||{};if(typeof x.img==='string'&&x.img.length<1.5e6&&GIMG.test(x.img))o[d.id]=x.img});S.gbg=o;if(S.view==='team')soft()},()=>{}));
- subs.push(S.db.collection('msgs').onSnapshot(snap=>{S.msgs=snap.docs.map(d=>({id:d.id,...(d.data()||{})})).filter(m=>typeof m.g==='string'&&typeof m.t==='string'&&typeof m.by==='string').sort((a,b)=>(+a.at||0)-(+b.at||0));S.sync=Date.now();names();if(S.view==='team')soft()},()=>{}));
+ subs.push(S.db.collection('msgs').query({orderBy:['at','desc'],limit:300}).onSnapshot(snap=>{S.msgs=snap.docs.map(d=>({id:d.id,...(d.data()||{})})).filter(m=>typeof m.g==='string'&&typeof m.t==='string'&&typeof m.by==='string').sort((a,b)=>(+a.at||0)-(+b.at||0));S.sync=Date.now();names();if(S.view==='team')soft()},()=>{}));
+}
+let reqOff=null;
+function reqSub(){
+ const own=!!(S.cfg&&S.cfg.owner===S.me);
+ if(own&&!reqOff){reqOff=S.db.collection('requests').onSnapshot(snap=>{S.reqs=snap.docs.map(d=>({id:d.id,...(d.data()||{})})).filter(r=>typeof r.email==='string').sort((a,b)=>(+a.at||0)-(+b.at||0));soft()},()=>{});subs.push(()=>{if(reqOff)reqOff();reqOff=null})}
+ if(!own&&reqOff){reqOff();reqOff=null;S.reqs=[]}
+}
+function approve(r){
+ const em=String(r.email||'').toLowerCase();if(!em)return;
+ const list=S.cfg.emails.includes(em)?S.cfg.emails:[...S.cfg.emails,em];
+ S.db.doc('config/members').set({owner:S.cfg.owner,emails:list}).then(()=>S.db.doc('requests/'+r.id).delete()).then(()=>toast(`${r.name||em}님을 승인했어요`)).catch(()=>toast('승인하지 못했어요'));
+}
+// 90일 지난 채팅은 하루 한 번 지워요.
+function cleanChat(){
+ if(!shared())return;let last=0;try{last=+localStorage.getItem('shiftboard-clean')||0}catch{}
+ if(Date.now()-last<864e5)return;try{localStorage.setItem('shiftboard-clean',String(Date.now()))}catch{}
+ const cut=Date.now()-90*864e5;
+ S.db.collection('msgs').query({where:[['at','<',cut]],limit:100}).get().then(snap=>{snap.docs.forEach(d=>S.db.doc('msgs/'+d.id).delete().catch(()=>{}))}).catch(()=>{});
 }
 async function refresh(){
  if(!shared())return;
