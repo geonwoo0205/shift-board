@@ -537,6 +537,15 @@ addEventListener('touchend',e=>{if(!sw)return;const t=e.changedTouches[0],dx=t.c
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['cal','team','pay','setup'].includes(v)&&v!==S.view){S.view=v;render()}});
 {const v=location.hash.slice(1);if(['cal','team','pay','setup'].includes(v))S.view=v}
 
+// 화면 아래가 비면 달력 칸이나 채팅 창을 늘려서 채워요. 내용이 화면보다 길면 그대로 스크롤해요.
+function fit(){
+ const cs=[...document.querySelectorAll('.cal>.c')],ch=$('.chat');
+ cs.forEach(c=>c.style.minHeight='');if(ch)ch.style.height='';
+ const ls=[...$('#app').children].filter(n=>!n.matches('.ovl,.onb')).pop(),gap=ls?Math.floor(innerHeight-(ls.getBoundingClientRect().bottom+scrollY)-20):0;if(gap<=0)return;
+ if(S.view==='cal'&&cs.length){const rows=Math.ceil(cs.length/7),h=Math.min(300,cs[0].offsetHeight+Math.floor(gap/rows));cs.forEach(c=>c.style.minHeight=h+'px')}
+ else if(S.view==='team'&&ch&&!S.chatBig)ch.style.height=Math.min(ch.offsetHeight+gap,innerHeight*.6)+'px';
+}
+addEventListener('resize',()=>{clearTimeout(fit.t);fit.t=setTimeout(()=>{fit();const c=$('.chat');if(c)c.scrollTop=c.scrollHeight},120)});
 function render(){
  const a=document.activeElement,aid=a&&a.id,av=aid&&'value' in a?a.value:null;let ss=null;try{ss=a.selectionStart}catch{}
  const sy=scrollY,sh0=$('.sheet'),sst=sh0?sh0.scrollTop:0;
@@ -544,6 +553,7 @@ function render(){
  syncGbg();
  $('#app').replaceChildren(top(),...[S.view==='team'?teamV():S.view==='pay'?payV():S.view==='setup'?setV():calV(),S.ym?ymV():null,obV()].flat(9).filter(Boolean));
  if(aid){const n=document.getElementById(aid);if(n){if(av!=null&&n.value!==av)n.value=av;n.focus({preventScroll:true});try{if(ss!=null)n.setSelectionRange(ss,ss)}catch{}}}
+ fit();
  const c=$('.chat');if(c)c.scrollTop=c.scrollHeight;
  const ms=$('.mscroll');if(ms){if(S.msl!=null)ms.scrollLeft=S.msl;else{const td=ms.querySelector('.mdh.td'),nc=ms.querySelector('.mn');if(td&&nc){const d=td.getBoundingClientRect().left-nc.getBoundingClientRect().right-42;ms.scrollLeft=Math.max(0,ms.scrollLeft+d)}}}
  const sh=$('.sheet');if(sh){sh.scrollTop=sst;S.anim=false}document.body.style.overflow=(S.open&&S.view==='cal')||S.ym||S.imp||obOn()?'hidden':'';
